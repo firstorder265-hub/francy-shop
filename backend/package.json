@@ -1,0 +1,12 @@
+{
+  "name": "francy-shop-backend",
+  "version": "1.0.0",
+  "description": "Standalone Node.js + SQLite Backend API for Francy Shop Fashion Store",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

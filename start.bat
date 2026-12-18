@@ -1,10 +1,10 @@
 @echo off
-title Vastra Fashion Store Server
+title Francy Shop Fashion Store Server
 cd /d "%~dp0"
-echo Starting Vastra Fashion Store...
+echo Starting Francy Shop (Backend + Frontend)...
 echo.
 echo Storefront : http://localhost:3000/
 echo Admin Panel: http://localhost:3000/admin
 echo.
-node server.js
+node backend\server.js
 pause

@@ -1,7 +1,8 @@
 services:
   - type: web
-    name: vastra-fashion-store
+    name: francy-shop-backend
     runtime: docker
+    rootDir: backend
     plan: starter
     healthCheckPath: /api/health
     envVars:
@@ -12,6 +13,19 @@ services:
       - key: UPLOADS_DIR
         value: /var/data/uploads
     disk:
-      name: vastra-data
+      name: francy-shop-data
       mountPath: /var/data
       sizeGB: 2
+
+  - type: web
+    name: francy-shop-frontend
+    runtime: static
+    rootDir: frontend
+    staticPublishPath: .
+    routes:
+      - type: rewrite
+        source: /admin
+        destination: /admin.html
+      - type: rewrite
+        source: /admin/*
+        destination: /admin.html

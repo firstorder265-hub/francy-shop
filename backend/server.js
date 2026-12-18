@@ -25,20 +25,26 @@ const {
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '';
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const FRONTEND_DIR = process.env.FRONTEND_DIR
+  ? path.resolve(process.env.FRONTEND_DIR)
+  : path.resolve(__dirname, '..', 'frontend');
+const BUNDLED_UPLOADS_DIR = path.join(__dirname, 'uploads');
 const UPLOADS_DIR = process.env.UPLOADS_DIR
   ? path.resolve(process.env.UPLOADS_DIR)
-  : path.join(PUBLIC_DIR, 'uploads');
+  : BUNDLED_UPLOADS_DIR;
+const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 // Ensure custom persistent UPLOADS_DIR also has starter product images if empty
 if (process.env.UPLOADS_DIR) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-  const bundledUploads = path.join(PUBLIC_DIR, 'uploads');
-  if (fs.existsSync(bundledUploads)) {
-    for (const file of fs.readdirSync(bundledUploads)) {
+  if (fs.existsSync(BUNDLED_UPLOADS_DIR)) {
+    for (const file of fs.readdirSync(BUNDLED_UPLOADS_DIR)) {
       const dest = path.join(UPLOADS_DIR, file);
       if (!fs.existsSync(dest)) {
-        fs.copyFileSync(path.join(bundledUploads, file), dest);
+        fs.copyFileSync(path.join(BUNDLED_UPLOADS_DIR, file), dest);
       }
     }
   }
@@ -60,11 +66,35 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
 };
 
-function sendJson(res, statusCode, payload, extraHeaders = {}) {
+function getCorsHeaders(req) {
+  const origin = req.headers.origin;
+  let allowOrigin = '*';
+  if (origin) {
+    if (ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin)) {
+      allowOrigin = origin;
+    } else {
+      allowOrigin = ALLOWED_ORIGINS[0];
+    }
+  }
+  const headers = {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    Vary: 'Origin',
+  };
+  if (allowOrigin !== '*') {
+    headers['Access-Control-Allow-Credentials'] = 'true';
+  }
+  return headers;
+}
+
+function sendJson(res, statusCode, payload, extraHeaders = {}, req = null) {
   const body = JSON.stringify(payload);
+  const cors = req ? getCorsHeaders(req) : {};
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...cors,
     ...extraHeaders,
   });
   res.end(body);
@@ -158,8 +188,16 @@ function serveStaticFile(req, res, pathname) {
       return;
     }
   } else {
-    safePath = path.resolve(PUBLIC_DIR, decoded);
-    if (!safePath.startsWith(path.resolve(PUBLIC_DIR))) {
+    if (!fs.existsSync(FRONTEND_DIR)) {
+      return sendJson(res, 200, {
+        ok: true,
+        service: 'francy-shop-backend',
+        message: 'Backend API is running. Deploy frontend/ separately or point API_BASE_URL to this server.',
+        health: '/api/health',
+      }, {}, req);
+    }
+    safePath = path.resolve(FRONTEND_DIR, decoded);
+    if (!safePath.startsWith(path.resolve(FRONTEND_DIR))) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Forbidden');
       return;
@@ -179,6 +217,7 @@ function serveStaticFile(req, res, pathname) {
   res.writeHead(200, {
     'Content-Type': mime,
     'Cache-Control': cacheControl,
+    ...getCorsHeaders(req),
   });
 
   if (req.method === 'HEAD') {
@@ -478,6 +517,19 @@ const server = http.createServer((req, res) => {
   const hostHeader = req.headers.host || `localhost:${PORT}`;
   const url = new URL(req.url || '/', `http://${hostHeader}`);
 
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, getCorsHeaders(req));
+    res.end();
+    return;
+  }
+
+  // Attach CORS headers automatically to all JSON API responses
+  const origWriteHead = res.writeHead.bind(res);
+  res.writeHead = (statusCode, headers) => {
+    const cors = getCorsHeaders(req);
+    return origWriteHead(statusCode, { ...cors, ...(headers || {}) });
+  };
+
   if (url.pathname.startsWith('/api/')) {
     handleApi(req, res, url);
     return;
@@ -506,13 +558,17 @@ function getLocalNetworkUrl(port) {
 
 const onListening = () => {
   const lanUrl = getLocalNetworkUrl(PORT);
-  console.log(`\n✨ Vastra Fashion Store running!`);
-  console.log(`   Storefront : http://localhost:${PORT}/`);
-  console.log(`   Admin Panel: http://localhost:${PORT}/admin`);
+  const hasFrontend = fs.existsSync(FRONTEND_DIR);
+  console.log(`\n✨ Francy Shop Backend running!`);
+  console.log(`   Backend API: http://localhost:${PORT}/api/health`);
+  if (hasFrontend) {
+    console.log(`   Storefront : http://localhost:${PORT}/`);
+    console.log(`   Admin Panel: http://localhost:${PORT}/admin`);
+  }
   if (lanUrl) {
     console.log(`   Mobile/WiFi: ${lanUrl}/`);
   }
-  console.log(`   Default Admin Login -> username: admin | password: admin123\n`);
+  console.log('');
 };
 
 if (HOST) {

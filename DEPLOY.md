@@ -1,50 +1,46 @@
-# Website Ko Live (Online) Kaise Karein — Step-by-Step Guide
+# Frontend aur Backend Alag-Alag Deploy Karne Ki Guide
 
-Is project me zero external npm dependency hai aur `Dockerfile`, `render.yaml`, persistent `DATA_DIR` / `UPLOADS_DIR`, aur `/api/health` pehle se ready hain.
-
----
-
-## Option 1: Railway Par Live Karein (Sabse Aasaan — ~₹420/mahina, 24×7 Fast)
-
-1. Is folder ko **GitHub** par push karein (ya Railway CLI se deploy karein).
-2. [railway.app](https://railway.app) par account banayein → **New Project → Deploy from GitHub Repo** select karein.
-3. Railway automatically `Dockerfile` detect karke aapki website deploy kar dega!
-4. **Data & Photos Safe Rakhne ke Liye (Volume Add Karein):**
-   - Service → **Volumes → Add Volume** → Mount Path: `/var/data`
-   - Service → **Variables** me yeh 2 variables add karein:
-     - `DATA_DIR` = `/var/data/db`
-     - `UPLOADS_DIR` = `/var/data/uploads`
-5. Service → **Settings → Networking → Generate Domain** click karein — aapko turant ek live `https://your-store.up.railway.app` link mil jayega!
-6. Apna custom `.in` domain (jaise `yourstore.in`) bhi wahin **Custom Domain** se connect kar sakte hain.
+Ab aapka project 2 alag clean folders me divided hai:
+- **`frontend/`** — Pure HTML/CSS/JS Customer Website + Admin Panel
+- **`backend/`** — Pure Node.js + SQLite API Server + Uploaded Photos (`backend/uploads/`)
 
 ---
 
-## Option 2: Render Par 1-Click Live Karein (`render.yaml` Ready Hai)
+## Tarika 1: Frontend aur Backend Alag-Alag Live Karein *(Recommended)*
 
-1. Project ko GitHub repo me upload karein.
-2. [render.com](https://render.com) → **New → Blueprint** → apna GitHub repo select karein.
-3. Render automatically `render.yaml` padh kar Docker service + 2GB Persistent Disk (`/var/data`) create kar dega.
-4. Deploy hote hi live `https://...onrender.com` link mil jayega!
+### Part A — Backend Render Par Deploy Karein
+1. [render.com](https://render.com) → **New + → Web Service** → apna GitHub repo (`francy-shop`) connect karein.
+2. Settings:
+   - **Root Directory:** `backend`
+   - **Runtime:** `Docker`
+   - **Region:** `Singapore`
+   - **Health Check Path:** `/api/health`
+   - *(Paid Starter plan par Disk `/var/data` + `DATA_DIR=/var/data/db` + `UPLOADS_DIR=/var/data/uploads` add karein taaki data permanent rahe.)*
+3. Deploy hone ke baad aapko Backend URL mil jayega, jaise:
+   `https://francy-shop-backend.onrender.com`
 
----
-
-## Option 3: Hostinger / DigitalOcean VPS (Sabse Sasta — ~₹350–₹450/mahina)
-
-1. Ubuntu VPS par Node.js 22+ install karein.
-2. Project files server par copy karein aur `pm2` se 24×7 chalayein:
-   ```bash
-   PORT=3000 DATA_DIR=/var/vastra/db UPLOADS_DIR=/var/vastra/uploads pm2 start server.js --name fashion-store
-   pm2 save
+### Part B — Frontend Ko Backend Se Jodein Aur Deploy Karein
+1. `frontend/config.js` file open karein aur apna Render Backend URL paste kar dein:
+   ```js
+   window.API_BASE_URL = 'https://francy-shop-backend.onrender.com';
    ```
-3. Nginx + Certbot (Free SSL) se apna `.in` domain connect kar dein.
+2. GitHub par push karein.
+3. Ab `frontend/` folder ko **kisi bhi FREE Static Host** par 1 minute me deploy karein:
+   - **Render Static Site (FREE ₹0):** New + → Static Site → Root Directory: `frontend`, Publish Directory: `.` → Rewrite rule `/admin` → `/admin.html`
+   - **Vercel (FREE ₹0):** Import Repo → Root Directory: `frontend` → Deploy (`vercel.json` already ready!)
+   - **Netlify (FREE ₹0):** Import Repo → Base/Publish Directory: `frontend` → Deploy (`_redirects` already ready!)
 
 ---
 
-## Live Hone Ke Baad 3 Important Steps
+## Tarika 2: Ek Hi Render Service Me Dono Chalayein *(1-Click Sabse Simple)*
+1. `frontend/config.js` me `window.API_BASE_URL = '';` khali hi rehne dein.
+2. Render → **New + → Web Service** → **Root Directory khali (`.`)** rakhein → **Runtime: Docker** → Deploy!
+3. Ek hi URL par Website (`/`), Admin (`/admin`), API (`/api/...`) aur Photos (`/uploads/...`) sab chalenge!
 
-1. `https://aapki-website.com/admin` open karein → `admin` / `admin123` se login karein → **Settings me Password turant change karein!**
-2. **Store, WA & Telegram** tab me:
-   - Apna **Store Name** aur **Store WhatsApp Number (`91...`)** save karein.
-   - **Telegram Bot Token & Chat ID** save karein (1-click bulk orders ke liye).
-   - **Meta Pixel ID** daal kar save karein (Facebook/Instagram Sales Ads ke liye — `PageView`, `ViewContent`, `AddToCart`, `InitiateCheckout`, aur `Purchase` COD orders automatic track honge!).
-3. **Clothes & Upload** tab se apne kapde upload karein aur har cloth ka **Copy Link** (`https://aapki-website.com/?product=1`) apne Ads ya WhatsApp Greeting Message me laga dein!
+---
+
+## Local PC Par Chalane Ke Liye
+```powershell
+node backend/server.js
+```
+(Ya `start.bat` par double-click karein — Storefront: `http://localhost:3000/`, Admin: `http://localhost:3000/admin`)

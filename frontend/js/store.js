@@ -1,4 +1,13 @@
 (() => {
+  const API_BASE = String(window.API_BASE_URL || '').replace(/\/+$/, '');
+  const apiUrl = (p) => `${API_BASE}${p}`;
+  const mediaUrl = (u) => {
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u) || u.startsWith('data:')) return u;
+    return u.startsWith('/uploads/') && API_BASE ? `${API_BASE}${u}` : u;
+  };
+  const hydrateMedia = (p) => (p ? { ...p, images: (p.images || []).map(mediaUrl) } : p);
+
   const CART_KEY = 'vastra_cart_v1';
   const ADDR_KEY = 'vastra_saved_address_v1';
 
@@ -193,11 +202,11 @@
   // --- STORE INITIALIZATION & SERVER-SIDE PAGINATION ---
   async function loadStore() {
     try {
-      const res = await fetch(`/api/store?limit=${state.pageSize}&offset=0`);
+      const res = await fetch(apiUrl(`/api/store?limit=${state.pageSize}&offset=0`));
       if (!res.ok) throw new Error('Unable to load store');
       const data = await res.json();
       state.settings = { ...state.settings, ...(data.settings || {}) };
-      state.products = Array.isArray(data.products) ? data.products : [];
+      state.products = Array.isArray(data.products) ? data.products.map(hydrateMedia) : [];
       state.totalProductsCount = Number(data.totalCount ?? state.products.length) || 0;
       state.categories = Array.isArray(data.categories) ? data.categories : ['All'];
 
@@ -205,13 +214,13 @@
       const productMap = new Map(state.products.map((p) => [p.id, p]));
       state.cart = state.cart.map((item) => {
         const p = productMap.get(item.productId);
-        if (!p) return item;
+        if (!p) return { ...item, image: mediaUrl(item.image) };
         return {
           ...item,
           title: p.title,
           price: p.price,
           mrp: p.mrp,
-          image: p.images[0] || item.image,
+          image: p.images[0] || mediaUrl(item.image),
         };
       });
       persistCart();
@@ -227,12 +236,13 @@
         if (productMap.has(pid)) {
           openProductDetail(pid);
         } else {
-          const singleRes = await fetch(`/api/products/${pid}`).catch(() => null);
+          const singleRes = await fetch(apiUrl(`/api/products/${pid}`)).catch(() => null);
           if (singleRes && singleRes.ok) {
             const singleData = await singleRes.json();
             if (singleData.product) {
-              state.products.unshift(singleData.product);
-              openProductDetail(singleData.product.id);
+              const hydrated = hydrateMedia(singleData.product);
+              state.products.unshift(hydrated);
+              openProductDetail(hydrated.id);
             }
           }
         }
@@ -268,12 +278,12 @@
     }
 
     try {
-      const res = await fetch(`/api/products?${params.toString()}`);
+      const res = await fetch(apiUrl(`/api/products?${params.toString()}`));
       if (!res.ok) throw new Error('Could not load products');
       const data = await res.json();
       if (seq !== fetchSeq) return; // Ignore stale response
 
-      const fetched = Array.isArray(data.products) ? data.products : [];
+      const fetched = Array.isArray(data.products) ? data.products.map(hydrateMedia) : [];
       state.totalProductsCount = Number(data.totalCount ?? fetched.length) || 0;
       if (append) {
         const seen = new Set(state.products.map((p) => p.id));
@@ -1119,7 +1129,7 @@
     $('#saveAddressInlineBtn').addEventListener('click', async () => {
       const payload = readCheckoutAddressFields();
       try {
-        const res = await fetch('/api/customer-address', {
+        const res = await fetch(apiUrl('/api/customer-address'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -1147,7 +1157,7 @@
 
   async function lookupSavedAddress(phone10, nameSel, pinSel, addrSel, hintSel) {
     try {
-      const res = await fetch(`/api/customer-address?phone=${encodeURIComponent(phone10)}`);
+      const res = await fetch(apiUrl(`/api/customer-address?phone=${encodeURIComponent(phone10)}`));
       const data = await res.json();
       if (data.found && data.customer) {
         const nameEl = $(nameSel);
@@ -1194,7 +1204,7 @@
     btn.textContent = 'Booking Order...';
 
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch(apiUrl('/api/orders'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1463,7 +1473,7 @@
       btn.disabled = true;
       btn.textContent = 'Saving...';
       try {
-        const res = await fetch('/api/customer-address', {
+        const res = await fetch(apiUrl('/api/customer-address'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

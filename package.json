@@ -1,10 +1,11 @@
 {
-  "name": "vastra-fashion-store",
+  "name": "francy-shop-fashion-store",
   "version": "1.0.0",
-  "description": "Clothing & Fashion E-Commerce Website with Admin Panel, Cash on Delivery, Saved Customer Addresses, and WhatsApp Order Notifications",
-  "main": "server.js",
+  "description": "Clothing & Fashion E-Commerce Platform with Separated Frontend (frontend/) and Backend (backend/)",
+  "main": "backend/server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node backend/server.js",
+    "start:backend": "node backend/server.js"
   },
   "engines": {
     "node": ">=22.5.0"

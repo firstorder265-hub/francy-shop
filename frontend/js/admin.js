@@ -1,4 +1,11 @@
 (() => {
+  const API_BASE = String(window.API_BASE_URL || '').replace(/\/+$/, '');
+  const apiUrl = (p) => `${API_BASE}${p}`;
+  const mediaUrl = (u) => {
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u) || u.startsWith('data:')) return u;
+    return u.startsWith('/uploads/') && API_BASE ? `${API_BASE}${u}` : u;
+  };
   const PRESET_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size', '28', '30', '32', '34', '36'];
   const ORDER_STATUSES = ['Pending', 'Confirmed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
@@ -93,8 +100,8 @@
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     };
-    const res = await fetch(url, {
-      credentials: 'same-origin',
+    const res = await fetch(apiUrl(url), {
+      credentials: API_BASE ? 'omit' : 'same-origin',
       ...options,
       headers,
     });
@@ -378,7 +385,7 @@
     return `
       <div class="admin-product-card">
         <div class="admin-product-top">
-          <img class="admin-product-thumb" src="${escapeHtml(p.images[0] || '')}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" />
+          <img class="admin-product-thumb" src="${escapeHtml(mediaUrl(p.images[0] || ''))}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" />
           <div class="admin-product-meta">
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
               <span class="pill">${escapeHtml(p.category)}</span>
@@ -741,7 +748,7 @@
                   .map(
                     (item) => `
                   <div class="order-item-row">
-                    <img src="${escapeHtml(item.image || '')}" alt="${escapeHtml(item.title)}" />
+                    <img src="${escapeHtml(mediaUrl(item.image || ''))}" alt="${escapeHtml(item.title)}" />
                     <div style="flex:1;">
                       <div style="font-weight:700; font-size:13.5px;">${escapeHtml(item.title)}</div>
                       <div style="font-size:12.5px; color:var(--ink-soft);">
@@ -1311,9 +1318,9 @@
 
   async function uploadRawImageFile(file) {
     const token = getSavedToken();
-    const res = await fetch('/api/admin/upload', {
+    const res = await fetch(apiUrl('/api/admin/upload'), {
       method: 'POST',
-      credentials: 'same-origin',
+      credentials: API_BASE ? 'omit' : 'same-origin',
       headers: {
         'Content-Type': file.type || 'image/jpeg',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -1333,7 +1340,7 @@
       .map(
         (url, idx) => `
       <div class="uploaded-thumb-item">
-        <img src="${escapeHtml(url)}" alt="Product photo ${idx + 1}" />
+        <img src="${escapeHtml(mediaUrl(url))}" alt="Product photo ${idx + 1}" />
         <button type="button" class="thumb-remove" data-remove-img="${idx}" title="Remove photo">&times;</button>
       </div>
     `
