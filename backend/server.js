@@ -18,7 +18,6 @@ const {
   sendAutomatedWhatsApp,
 } = require('./src/whatsapp');
 const {
-  formatOrdersForTelegram,
   sendOrdersToTelegramBot,
   detectTelegramChats,
 } = require('./src/telegram');
@@ -37,7 +36,6 @@ const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
   .map((s) => s.trim())
   .filter(Boolean);
 
-// Ensure custom persistent UPLOADS_DIR also has starter product images if empty
 if (process.env.UPLOADS_DIR) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   if (fs.existsSync(BUNDLED_UPLOADS_DIR)) {
@@ -88,13 +86,11 @@ function getCorsHeaders(req) {
   return headers;
 }
 
-function sendJson(res, statusCode, payload, extraHeaders = {}, req = null) {
+function sendJson(res, statusCode, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
-  const cors = req ? getCorsHeaders(req) : {};
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    ...cors,
     ...extraHeaders,
   });
   res.end(body);
@@ -138,7 +134,7 @@ function extractSessionToken(req) {
   return cookies[SESSION_COOKIE_NAME] || '';
 }
 
-function getAuthenticatedAdmin(req) {
+async function getAuthenticatedAdmin(req) {
   const token = extractSessionToken(req);
   return db.getSessionAdmin(token);
 }
@@ -169,7 +165,7 @@ function enrichOrderWithWhatsApp(order, settings) {
   };
 }
 
-function serveStaticFile(req, res, pathname) {
+async function serveStaticFile(req, res, pathname) {
   let relativePath = pathname;
   if (relativePath === '/' || /^\/index\.html$/i.test(relativePath)) {
     relativePath = '/index.html';
@@ -187,14 +183,31 @@ function serveStaticFile(req, res, pathname) {
       res.end('Forbidden');
       return;
     }
+
+    // Fallback to MongoDB persistent media collection if file is not on local disk (e.g. Render Free restart)
+    if (!fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) {
+      const media = await db.getMedia(path.basename(uploadRel)).catch(() => null);
+      if (media && media.buffer) {
+        res.writeHead(200, {
+          'Content-Type': media.mimeType,
+          'Cache-Control': 'public, max-age=604800',
+        });
+        res.end(req.method === 'HEAD' ? undefined : media.buffer);
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
   } else {
     if (!fs.existsSync(FRONTEND_DIR)) {
       return sendJson(res, 200, {
         ok: true,
         service: 'francy-shop-backend',
+        database: db.getDbEngine(),
         message: 'Backend API is running. Deploy frontend/ separately or point API_BASE_URL to this server.',
         health: '/api/health',
-      }, {}, req);
+      });
     }
     safePath = path.resolve(FRONTEND_DIR, decoded);
     if (!safePath.startsWith(path.resolve(FRONTEND_DIR))) {
@@ -217,7 +230,6 @@ function serveStaticFile(req, res, pathname) {
   res.writeHead(200, {
     'Content-Type': mime,
     'Cache-Control': cacheControl,
-    ...getCorsHeaders(req),
   });
 
   if (req.method === 'HEAD') {
@@ -235,20 +247,22 @@ async function handleApi(req, res, url) {
   try {
     // --- HEALTH CHECK ---
     if (method === 'GET' && pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, status: 'running' });
+      return sendJson(res, 200, { ok: true, status: 'running', database: db.getDbEngine() });
     }
 
     // --- PUBLIC STOREFRONT APIs ---
     if (method === 'GET' && pathname === '/api/store') {
-      const settings = db.getPublicSettings();
       const limit = Number(url.searchParams.get('limit')) || 24;
       const offset = Number(url.searchParams.get('offset')) || 0;
       const category = url.searchParams.get('category') || '';
       const search = url.searchParams.get('search') || '';
       const sort = url.searchParams.get('sort') || 'newest';
-      const products = db.listProducts({ includeInactive: false, category, search, sort, limit, offset });
-      const totalCount = db.countProducts({ includeInactive: false, category, search });
-      const categories = db.getActiveCategories();
+      const [settings, products, totalCount, categories] = await Promise.all([
+        db.getPublicSettings(),
+        db.listProducts({ includeInactive: false, category, search, sort, limit, offset }),
+        db.countProducts({ includeInactive: false, category, search }),
+        db.getActiveCategories(),
+      ]);
       return sendJson(res, 200, { settings, products, totalCount, categories });
     }
 
@@ -258,14 +272,16 @@ async function handleApi(req, res, url) {
       const sort = url.searchParams.get('sort') || 'newest';
       const limit = Number(url.searchParams.get('limit')) || 24;
       const offset = Number(url.searchParams.get('offset')) || 0;
-      const products = db.listProducts({ includeInactive: false, category, search, sort, limit, offset });
-      const totalCount = db.countProducts({ includeInactive: false, category, search });
+      const [products, totalCount] = await Promise.all([
+        db.listProducts({ includeInactive: false, category, search, sort, limit, offset }),
+        db.countProducts({ includeInactive: false, category, search }),
+      ]);
       return sendJson(res, 200, { products, totalCount });
     }
 
     const singleProductMatch = pathname.match(/^\/api\/products\/(\d+)$/);
     if (method === 'GET' && singleProductMatch) {
-      const product = db.getProductById(singleProductMatch[1]);
+      const product = await db.getProductById(singleProductMatch[1]);
       if (!product || !product.is_active) {
         return sendJson(res, 404, { error: 'Product not found.' });
       }
@@ -274,13 +290,13 @@ async function handleApi(req, res, url) {
 
     if (method === 'GET' && pathname === '/api/customer-address') {
       const phone = url.searchParams.get('phone') || '';
-      const customer = db.getCustomerByPhone(phone);
+      const customer = await db.getCustomerByPhone(phone);
       return sendJson(res, 200, { found: Boolean(customer), customer });
     }
 
     if (method === 'POST' && pathname === '/api/customer-address') {
       const body = await readJsonBody(req, 1024 * 1024);
-      const customer = db.upsertCustomer(body);
+      const customer = await db.upsertCustomer(body);
       return sendJson(res, 200, {
         message: 'Address saved successfully!',
         customer,
@@ -289,13 +305,13 @@ async function handleApi(req, res, url) {
 
     if (method === 'POST' && pathname === '/api/orders') {
       const body = await readJsonBody(req, 2 * 1024 * 1024);
-      const order = db.createOrder(body);
-      const settings = db.getSettings();
+      const order = await db.createOrder(body);
+      const settings = await db.getSettings();
 
       const waDispatch = await sendAutomatedWhatsApp(order, settings);
       let finalOrder = order;
       if (waDispatch.status !== 'ready') {
-        finalOrder = db.updateOrder(order.id, { whatsapp_status: waDispatch.status });
+        finalOrder = await db.updateOrder(order.id, { whatsapp_status: waDispatch.status });
       }
 
       const enriched = enrichOrderWithWhatsApp(finalOrder, settings);
@@ -308,17 +324,17 @@ async function handleApi(req, res, url) {
 
     // --- ADMIN AUTH APIs ---
     if (method === 'GET' && pathname === '/api/admin/me') {
-      const admin = getAuthenticatedAdmin(req);
+      const admin = await getAuthenticatedAdmin(req);
       return sendJson(res, 200, { authenticated: Boolean(admin), admin });
     }
 
     if (method === 'POST' && pathname === '/api/admin/login') {
       const body = await readJsonBody(req, 64 * 1024);
-      const admin = db.verifyAdminLogin(body.username, body.password);
+      const admin = await db.verifyAdminLogin(body.username, body.password);
       if (!admin) {
         return sendJson(res, 401, { error: 'Invalid username or password.' });
       }
-      const { token } = db.createSession(admin.id);
+      const { token } = await db.createSession(admin.id);
       return sendJson(
         res,
         200,
@@ -328,7 +344,7 @@ async function handleApi(req, res, url) {
     }
 
     if (method === 'POST' && pathname === '/api/admin/logout') {
-      db.deleteSession(extractSessionToken(req));
+      await db.deleteSession(extractSessionToken(req));
       return sendJson(
         res,
         200,
@@ -339,35 +355,40 @@ async function handleApi(req, res, url) {
 
     // --- PROTECTED ADMIN ROUTES ---
     if (pathname.startsWith('/api/admin/')) {
-      const admin = getAuthenticatedAdmin(req);
+      const admin = await getAuthenticatedAdmin(req);
       if (!admin) {
         return sendJson(res, 401, { error: 'Admin login required.' });
       }
 
       if (method === 'POST' && pathname === '/api/admin/change-password') {
         const body = await readJsonBody(req, 64 * 1024);
-        db.changeAdminPassword(admin.id, body.currentPassword, body.newPassword);
+        await db.changeAdminPassword(admin.id, body.currentPassword, body.newPassword);
         return sendJson(res, 200, { message: 'Password updated successfully.' });
       }
 
       if (method === 'GET' && pathname === '/api/admin/dashboard') {
-        const stats = db.getDashboardStats();
-        const settings = db.getSettings();
+        const [stats, settings, publicSettings] = await Promise.all([
+          db.getDashboardStats(),
+          db.getSettings(),
+          db.getPublicSettings(),
+        ]);
         stats.recent_orders = stats.recent_orders.map((o) => enrichOrderWithWhatsApp(o, settings));
-        return sendJson(res, 200, { stats, settings: db.getPublicSettings() });
+        return sendJson(res, 200, { stats, settings: publicSettings, database: db.getDbEngine() });
       }
 
       if (method === 'GET' && pathname === '/api/admin/products') {
         const limit = Number(url.searchParams.get('limit')) || 24;
         const offset = Number(url.searchParams.get('offset')) || 0;
         const search = url.searchParams.get('search') || '';
-        const products = db.listProducts({ includeInactive: true, search, limit, offset });
-        const totalCount = db.countProducts({ includeInactive: true, search });
+        const [products, totalCount] = await Promise.all([
+          db.listProducts({ includeInactive: true, search, limit, offset }),
+          db.countProducts({ includeInactive: true, search }),
+        ]);
         return sendJson(res, 200, { products, totalCount });
       }
 
       if (method === 'POST' && pathname === '/api/admin/products/delete-all') {
-        const count = db.deleteAllProducts();
+        const count = await db.deleteAllProducts();
         return sendJson(res, 200, {
           message: `All ${count.toLocaleString('en-IN')} products deleted!`,
           deletedCount: count,
@@ -376,19 +397,19 @@ async function handleApi(req, res, url) {
 
       if (method === 'POST' && pathname === '/api/admin/products') {
         const body = await readJsonBody(req, 2 * 1024 * 1024);
-        const product = db.createProduct(body);
+        const product = await db.createProduct(body);
         return sendJson(res, 201, { message: 'Product uploaded successfully!', product });
       }
 
       const adminProductMatch = pathname.match(/^\/api\/admin\/products\/(\d+)$/);
       if (adminProductMatch && method === 'PUT') {
         const body = await readJsonBody(req, 2 * 1024 * 1024);
-        const product = db.updateProduct(adminProductMatch[1], body);
+        const product = await db.updateProduct(adminProductMatch[1], body);
         return sendJson(res, 200, { message: 'Product updated successfully!', product });
       }
 
       if (adminProductMatch && method === 'DELETE') {
-        const deleted = db.deleteProduct(adminProductMatch[1]);
+        const deleted = await db.deleteProduct(adminProductMatch[1]);
         if (!deleted) return sendJson(res, 404, { error: 'Product not found.' });
         return sendJson(res, 200, { message: 'Product deleted.' });
       }
@@ -397,32 +418,40 @@ async function handleApi(req, res, url) {
         const contentType = String(req.headers['content-type'] || '').toLowerCase();
         if (contentType.startsWith('image/')) {
           const buffer = await readRawBody(req, MAX_UPLOAD_BYTES + 1024);
-          const urlPath = saveRawBufferImage(buffer, contentType, UPLOADS_DIR);
+          const urlPath = await saveRawBufferImage(buffer, contentType, UPLOADS_DIR, db);
           return sendJson(res, 201, { url: urlPath });
         }
 
         const body = await readJsonBody(req, 12 * 1024 * 1024);
         if (Array.isArray(body.images)) {
-          const urls = body.images.map((img) => saveBase64Image(img, UPLOADS_DIR));
+          const urls = [];
+          for (const img of body.images) {
+            urls.push(await saveBase64Image(img, UPLOADS_DIR, db));
+          }
           return sendJson(res, 201, { urls });
         }
-        const urlPath = saveBase64Image(body.image, UPLOADS_DIR);
+        const urlPath = await saveBase64Image(body.image, UPLOADS_DIR, db);
         return sendJson(res, 201, { url: urlPath });
       }
 
       if (method === 'GET' && pathname === '/api/admin/orders') {
         const status = url.searchParams.get('status') || '';
         const search = url.searchParams.get('search') || '';
-        const settings = db.getSettings();
-        const orders = db.listOrders({ status, search }).map((o) => enrichOrderWithWhatsApp(o, settings));
+        const [settings, rawOrders] = await Promise.all([
+          db.getSettings(),
+          db.listOrders({ status, search }),
+        ]);
+        const orders = rawOrders.map((o) => enrichOrderWithWhatsApp(o, settings));
         return sendJson(res, 200, { orders, statuses: db.VALID_ORDER_STATUSES });
       }
 
       const adminOrderMatch = pathname.match(/^\/api\/admin\/orders\/(\d+)$/);
       if (adminOrderMatch && method === 'PATCH') {
         const body = await readJsonBody(req, 256 * 1024);
-        const updated = db.updateOrder(adminOrderMatch[1], body);
-        const settings = db.getSettings();
+        const [updated, settings] = await Promise.all([
+          db.updateOrder(adminOrderMatch[1], body),
+          db.getSettings(),
+        ]);
         return sendJson(res, 200, {
           message: 'Order updated successfully!',
           order: enrichOrderWithWhatsApp(updated, settings),
@@ -430,7 +459,7 @@ async function handleApi(req, res, url) {
       }
 
       if (adminOrderMatch && method === 'DELETE') {
-        const deleted = db.deleteOrder(adminOrderMatch[1]);
+        const deleted = await db.deleteOrder(adminOrderMatch[1]);
         if (!deleted) return sendJson(res, 404, { error: 'Order not found.' });
         return sendJson(res, 200, { message: 'Order deleted.' });
       }
@@ -438,13 +467,13 @@ async function handleApi(req, res, url) {
       if (method === 'POST' && pathname === '/api/admin/orders/bulk-delete') {
         const body = await readJsonBody(req, 256 * 1024);
         if (body.all === true) {
-          const count = db.deleteAllOrders();
+          const count = await db.deleteAllOrders();
           return sendJson(res, 200, {
             message: `${count} order${count === 1 ? '' : 's'} permanently delete ho gaye!`,
             deletedCount: count,
           });
         }
-        const count = db.deleteOrdersByIds(body.orderIds);
+        const count = await db.deleteOrdersByIds(body.orderIds);
         if (count === 0) {
           return sendJson(res, 400, { error: 'Koi order select nahi kiya gaya.' });
         }
@@ -456,13 +485,13 @@ async function handleApi(req, res, url) {
 
       if (method === 'POST' && pathname === '/api/admin/telegram/send') {
         const body = await readJsonBody(req, 512 * 1024);
-        const orders = db.getOrdersByIds(body.orderIds);
+        const orders = await db.getOrdersByIds(body.orderIds);
         if (orders.length === 0) {
           return sendJson(res, 400, { error: 'Kripya kam se kam 1 order select karein.' });
         }
-        const settings = db.getSettings();
+        const settings = await db.getSettings();
         const result = await sendOrdersToTelegramBot(orders, settings);
-        db.markOrdersTelegramSent(orders.map((o) => o.id));
+        await db.markOrdersTelegramSent(orders.map((o) => o.id));
         return sendJson(res, 200, {
           message: `${result.sentCount} order${result.sentCount === 1 ? '' : 's'} Telegram par successfully bhej diye gaye!`,
           ...result,
@@ -471,37 +500,37 @@ async function handleApi(req, res, url) {
 
       if (method === 'POST' && pathname === '/api/admin/telegram/mark-sent') {
         const body = await readJsonBody(req, 256 * 1024);
-        const count = db.markOrdersTelegramSent(body.orderIds);
+        const count = await db.markOrdersTelegramSent(body.orderIds);
         return sendJson(res, 200, { message: `${count} order(s) marked as sent to Telegram.`, count });
       }
 
       if (method === 'POST' && pathname === '/api/admin/telegram/detect-chat') {
         const body = await readJsonBody(req, 64 * 1024);
-        const settings = db.getSettings();
+        const settings = await db.getSettings();
         const token = body.botToken || settings.telegram_bot_token;
         const chats = await detectTelegramChats(token);
         return sendJson(res, 200, { chats });
       }
 
       if (method === 'GET' && pathname === '/api/admin/customers') {
-        const customers = db.listCustomers();
+        const customers = await db.listCustomers();
         return sendJson(res, 200, { customers });
       }
 
       const adminCustomerMatch = pathname.match(/^\/api\/admin\/customers\/(\d+)$/);
       if (adminCustomerMatch && method === 'DELETE') {
-        const deleted = db.deleteCustomer(adminCustomerMatch[1]);
+        const deleted = await db.deleteCustomer(adminCustomerMatch[1]);
         if (!deleted) return sendJson(res, 404, { error: 'Customer address not found.' });
         return sendJson(res, 200, { message: 'Customer address deleted.' });
       }
 
       if (method === 'GET' && pathname === '/api/admin/settings') {
-        return sendJson(res, 200, { settings: db.getSettings() });
+        return sendJson(res, 200, { settings: await db.getSettings() });
       }
 
       if (method === 'PUT' && pathname === '/api/admin/settings') {
         const body = await readJsonBody(req, 256 * 1024);
-        const settings = db.updateSettings(body);
+        const settings = await db.updateSettings(body);
         return sendJson(res, 200, { message: 'Settings saved successfully!', settings });
       }
     }
@@ -523,7 +552,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Attach CORS headers automatically to all JSON API responses
   const origWriteHead = res.writeHead.bind(res);
   res.writeHead = (statusCode, headers) => {
     const cors = getCorsHeaders(req);
@@ -536,7 +564,12 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' || req.method === 'HEAD') {
-    serveStaticFile(req, res, url.pathname);
+    serveStaticFile(req, res, url.pathname).catch((err) => {
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      }
+      res.end(err.message || 'Internal Server Error');
+    });
     return;
   }
 
@@ -556,23 +589,31 @@ function getLocalNetworkUrl(port) {
   return null;
 }
 
-const onListening = () => {
-  const lanUrl = getLocalNetworkUrl(PORT);
-  const hasFrontend = fs.existsSync(FRONTEND_DIR);
-  console.log(`\n✨ Francy Shop Backend running!`);
-  console.log(`   Backend API: http://localhost:${PORT}/api/health`);
-  if (hasFrontend) {
-    console.log(`   Storefront : http://localhost:${PORT}/`);
-    console.log(`   Admin Panel: http://localhost:${PORT}/admin`);
-  }
-  if (lanUrl) {
-    console.log(`   Mobile/WiFi: ${lanUrl}/`);
-  }
-  console.log('');
-};
+async function start() {
+  await db.initDb();
+  const onListening = () => {
+    const lanUrl = getLocalNetworkUrl(PORT);
+    const hasFrontend = fs.existsSync(FRONTEND_DIR);
+    console.log(`\n✨ Francy Shop Backend running (${db.getDbEngine().toUpperCase()})!`);
+    console.log(`   Backend API: http://localhost:${PORT}/api/health`);
+    if (hasFrontend) {
+      console.log(`   Storefront : http://localhost:${PORT}/`);
+      console.log(`   Admin Panel: http://localhost:${PORT}/admin`);
+    }
+    if (lanUrl) {
+      console.log(`   Mobile/WiFi: ${lanUrl}/`);
+    }
+    console.log('');
+  };
 
-if (HOST) {
-  server.listen(PORT, HOST, onListening);
-} else {
-  server.listen(PORT, onListening);
+  if (HOST) {
+    server.listen(PORT, HOST, onListening);
+  } else {
+    server.listen(PORT, onListening);
+  }
 }
+
+start().catch((err) => {
+  console.error('❌ Failed to start backend:', err);
+  process.exit(1);
+});

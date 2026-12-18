@@ -3,19 +3,15 @@ services:
     name: francy-shop-backend
     runtime: docker
     rootDir: backend
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: PORT
         value: "3000"
-      - key: DATA_DIR
-        value: /var/data/db
-      - key: UPLOADS_DIR
-        value: /var/data/uploads
-    disk:
-      name: francy-shop-data
-      mountPath: /var/data
-      sizeGB: 2
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: francy_shop
 
   - type: web
     name: francy-shop-frontend

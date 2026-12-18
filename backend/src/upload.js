@@ -17,7 +17,7 @@ function ensureUploadsDir(uploadsDir) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
-function saveBase64Image(dataUrl, uploadsDir) {
+function parseBase64Image(dataUrl) {
   if (typeof dataUrl !== 'string') {
     throw new Error('Invalid image payload.');
   }
@@ -30,40 +30,45 @@ function saveBase64Image(dataUrl, uploadsDir) {
   if (!ext) {
     throw new Error('Unsupported image type. Allowed: JPG, PNG, WEBP, GIF, AVIF.');
   }
-
   const cleanBase64 = match[2].replace(/\s+/g, '');
   const buffer = Buffer.from(cleanBase64, 'base64');
-  if (buffer.length === 0) {
-    throw new Error('Uploaded image file is empty.');
-  }
-  if (buffer.length > MAX_UPLOAD_BYTES) {
-    throw new Error('Image is too large. Maximum size is 8 MB.');
-  }
+  if (buffer.length === 0) throw new Error('Uploaded image file is empty.');
+  if (buffer.length > MAX_UPLOAD_BYTES) throw new Error('Image is too large. Maximum size is 8 MB.');
 
-  ensureUploadsDir(uploadsDir);
   const filename = `cloth-${Date.now()}-${crypto.randomBytes(5).toString('hex')}${ext}`;
-  const fullPath = path.join(uploadsDir, filename);
-  fs.writeFileSync(fullPath, buffer);
-  return `/uploads/${filename}`;
+  return { filename, mime, buffer };
 }
 
-function saveRawBufferImage(buffer, mimeType, uploadsDir) {
+function parseRawBufferImage(buffer, mimeType) {
   const mime = String(mimeType || '').toLowerCase().split(';')[0].trim();
   const ext = ALLOWED_MIME_TO_EXT[mime];
   if (!ext) {
     throw new Error('Unsupported image type. Allowed: JPG, PNG, WEBP, GIF, AVIF.');
   }
-  if (!buffer || buffer.length === 0) {
-    throw new Error('Uploaded image file is empty.');
-  }
-  if (buffer.length > MAX_UPLOAD_BYTES) {
-    throw new Error('Image is too large. Maximum size is 8 MB.');
-  }
+  if (!buffer || buffer.length === 0) throw new Error('Uploaded image file is empty.');
+  if (buffer.length > MAX_UPLOAD_BYTES) throw new Error('Image is too large. Maximum size is 8 MB.');
 
-  ensureUploadsDir(uploadsDir);
   const filename = `cloth-${Date.now()}-${crypto.randomBytes(5).toString('hex')}${ext}`;
-  const fullPath = path.join(uploadsDir, filename);
-  fs.writeFileSync(fullPath, buffer);
+  return { filename, mime, buffer };
+}
+
+async function saveBase64Image(dataUrl, uploadsDir, db = null) {
+  const { filename, mime, buffer } = parseBase64Image(dataUrl);
+  ensureUploadsDir(uploadsDir);
+  fs.writeFileSync(path.join(uploadsDir, filename), buffer);
+  if (db && typeof db.saveMedia === 'function') {
+    await db.saveMedia(filename, mime, buffer);
+  }
+  return `/uploads/${filename}`;
+}
+
+async function saveRawBufferImage(buffer, mimeType, uploadsDir, db = null) {
+  const { filename, mime, buffer: buf } = parseRawBufferImage(buffer, mimeType);
+  ensureUploadsDir(uploadsDir);
+  fs.writeFileSync(path.join(uploadsDir, filename), buf);
+  if (db && typeof db.saveMedia === 'function') {
+    await db.saveMedia(filename, mime, buf);
+  }
   return `/uploads/${filename}`;
 }
 
