@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#d81b60" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Fashion Store — Cash on Delivery</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/store.css?v=5" />
+</head>
+<body>
+  <!-- Announcement Bar -->
+  <div class="announcement-bar" id="announcementBar">
+    ✨ 100% Cash on Delivery (COD) Available All Over India • Instant WhatsApp Order Confirmation
+  </div>
+
+  <!-- Sticky Modern Fashion Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" id="brandMark">F</span>
+        <span class="brand-text">
+          <span class="brand-name" id="brandName">Vastra Studio</span>
+          <span class="brand-sub">Official Fashion Store</span>
+        </span>
+      </a>
+
+      <div class="header-search">
+        <span class="search-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </span>
+        <input type="text" id="desktopSearch" placeholder="Search full combo, kurti, sharara, bridal..." aria-label="Search clothes" />
+        <button type="button" class="clear-search" id="clearDesktopSearch" aria-label="Clear search">&times;</button>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="icon-pill-btn" id="openAddressBtn" title="Saved Delivery Address">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span class="pill-label">Address</span>
+        </button>
+
+        <button type="button" class="icon-pill-btn bag-btn" id="openBagBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="pill-label">Bag</span>
+          <span class="bag-badge" id="bagCount">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Search Bar -->
+    <div class="mobile-search-wrap">
+      <div class="header-search">
+        <span class="search-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </span>
+        <input type="text" id="mobileSearch" placeholder="Search full combo, kurti, bridal, festive..." aria-label="Search clothes mobile" />
+      </div>
+    </div>
+  </header>
+
+  <!-- Compact Modern Promo Banner (Keeps Products Immediately Visible!) -->
+  <section class="promo-section">
+    <div class="container">
+      <div class="promo-banner">
+        <div class="promo-left">
+          <span class="promo-eyebrow">🔥 Trending Collection • Direct From Studio</span>
+          <h1 class="promo-title">Exclusive Fashion Combos — Pay Cash on Delivery</h1>
+          <p class="promo-sub">Apna size chunein, address save karein aur 30 second me COD order book karein.</p>
+        </div>
+        <div class="promo-trust-pills">
+          <span class="promo-chip">💵 100% COD</span>
+          <span class="promo-chip">📲 Instant WhatsApp</span>
+          <span class="promo-chip">✨ Full Uncropped Photos</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Instagram / Myntra Style Visual Category Stories -->
+  <section class="story-cats-section" aria-label="Shop by Category">
+    <div class="container">
+      <div class="story-cats-strip" id="categoryPills"></div>
+    </div>
+  </section>
+
+  <!-- Main Fashion Catalog (Immediately Visible Above the Fold!) -->
+  <main class="catalog-section" id="catalog">
+    <div class="container">
+      <div class="catalog-bar">
+        <h2 class="section-heading">
+          <span>Shop Collection</span>
+          <span class="section-count" id="catalogCount">Loading...</span>
+        </h2>
+
+        <select id="sortSelect" class="sort-select" aria-label="Sort products">
+          <option value="newest">Sort: Newest First</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="discount">Biggest Discount</option>
+        </select>
+      </div>
+
+      <div class="product-grid" id="productGrid"></div>
+      <div id="infiniteSentinel" aria-hidden="true" style="height: 2px; margin-top: 24px;"></div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h3 class="footer-brand" id="footerBrand">Vastra Studio</h3>
+          <p class="footer-text" id="footerTagline">Curated Contemporary &amp; Ethnic Clothing — 100% Cash on Delivery</p>
+          <p class="footer-text" id="footerAddress">Fashion Avenue, Jaipur, Rajasthan</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Customer Help</h4>
+          <div class="footer-links">
+            <button type="button" class="footer-link-btn" id="footerAddrBtn">My Saved Address</button>
+            <a href="#" id="footerWaSupport" target="_blank" rel="noopener">WhatsApp Support</a>
+            <span style="color: rgba(226,228,238,0.55); font-size: 12.5px;">Payment: 100% Cash on Delivery</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span id="footerCopy">&copy; 2026 Vastra Studio. All rights reserved.</span>
+        <span>Cash on Delivery • WhatsApp Confirmed Orders</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Sticky Bag Bar -->
+  <div class="mobile-bag-bar" id="mobileBagBar" aria-live="polite">
+    <div class="mobile-bag-bar-info">
+      <strong id="mobileBagBarCount">0 items</strong>
+      <span id="mobileBagBarTotal">₹0 • COD</span>
+    </div>
+    <button type="button" class="btn btn-light mobile-bag-bar-btn" id="mobileBagBarBtn">
+      Checkout (COD) &rarr;
+    </button>
+  </div>
+
+  <!-- Floating WhatsApp Chat Button -->
+  <a href="#" class="wa-float" id="waFloatBtn" target="_blank" rel="noopener" title="Chat on WhatsApp" aria-label="Chat on WhatsApp">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12.03 2C6.51 2 2.02 6.49 2.02 12c0 1.77.46 3.49 1.34 5.01L2 22l5.13-1.35A9.94 9.94 0 0 0 12.03 22c5.52 0 10-4.49 10-10S17.55 2 12.03 2zm5.82 14.12c-.24.69-1.41 1.32-1.95 1.4-.51.08-1.15.11-1.86-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.05.91 2.2.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.13 1.01 2.09 1.33 2.39 1.48.3.15.47.12.64-.07.17-.2.74-.87.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.41z"/></svg>
+  </a>
+
+  <!-- Shared Backdrop -->
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- Product Detail Modal -->
+  <div class="modal" id="productModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal="productModal" aria-label="Close">&times;</button>
+      <div class="detail-grid" id="productModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Shopping Bag & COD Checkout Drawer -->
+  <aside class="drawer" id="bagDrawer" aria-label="Shopping Bag and Checkout">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <button type="button" class="drawer-back-btn" id="drawerBackBtn" style="display:none;" aria-label="Back to bag">&larr;</button>
+        <h3 class="drawer-title" id="drawerTitle">Your Bag</h3>
+      </div>
+      <button type="button" class="drawer-close-btn" id="closeBagBtn" aria-label="Close bag">&times;</button>
+    </div>
+
+    <div class="drawer-steps">
+      <div class="drawer-step active" id="stepTabBag">1. Selected Clothes</div>
+      <div class="drawer-step" id="stepTabCheckout">2. Address &amp; COD Book</div>
+    </div>
+
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-footer" id="drawerFooter"></div>
+  </aside>
+
+  <!-- Order Success + WhatsApp Modal -->
+  <div class="modal" id="successModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm" id="successModalContent"></div>
+  </div>
+
+  <!-- Saved Address Quick Modal -->
+  <div class="modal" id="addressModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <button type="button" class="modal-close" data-close-modal="addressModal" aria-label="Close">&times;</button>
+      <h2 style="margin:0 0 6px; font-family: var(--font-display); font-size: 24px; font-weight:800;">Saved Delivery Address</h2>
+      <p style="margin:0 0 18px; font-size:13.5px; color:var(--muted);">
+        Apna Mobile Number, Name, Pincode aur Address ek baar save karein — har order par auto-fill ho jayega.
+      </p>
+      <form id="standaloneAddressForm">
+        <div class="form-group">
+          <label for="saPhone">Mobile Number (WhatsApp Number) *</label>
+          <input type="tel" id="saPhone" maxlength="10" placeholder="e.g. 9876543210" required />
+          <div class="field-hint" id="saPhoneHint">10-digit mobile number — order updates isi WhatsApp number par milenge</div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="saName">Full Name *</label>
+            <input type="text" id="saName" placeholder="Aapka poora naam" required />
+          </div>
+          <div class="form-group">
+            <label for="saPincode">Pincode *</label>
+            <input type="text" id="saPincode" maxlength="6" placeholder="e.g. 302001" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="saAddress">Full Address *</label>
+          <textarea id="saAddress" rows="3" placeholder="House No., Street, Area, Landmark, City, State" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="saSaveBtn">Save My Address</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fullscreen Photo Lightbox -->
+  <div class="photo-lightbox" id="photoLightbox" role="dialog" aria-modal="true" aria-label="Full photo preview">
+    <button type="button" class="photo-lightbox-close" id="closePhotoLightbox" aria-label="Close photo">&times;</button>
+    <button type="button" class="lightbox-nav lightbox-prev" id="lightboxPrevBtn" aria-label="Previous photo">&lsaquo;</button>
+    <div class="lightbox-stage" id="lightboxStage">
+      <img id="photoLightboxImg" src="" alt="Full cloth photo" />
+    </div>
+    <button type="button" class="lightbox-nav lightbox-next" id="lightboxNextBtn" aria-label="Next photo">&rsaquo;</button>
+    <div class="lightbox-footer">
+      <span class="lightbox-caption" id="lightboxCaption"></span>
+      <span class="lightbox-counter" id="lightboxCounter"></span>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/js/store.js?v=4"></script>
+</body>
+</html>

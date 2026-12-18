@@ -1,0 +1,12 @@
+{
+  "name": "vastra-fashion-store",
+  "version": "1.0.0",
+  "description": "Clothing & Fashion E-Commerce Website with Admin Panel, Cash on Delivery, Saved Customer Addresses, and WhatsApp Order Notifications",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

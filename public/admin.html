@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#181615" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Admin Panel — Vastra Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/admin.css?v=4" />
+</head>
+<body>
+  <!-- Login View -->
+  <section class="login-screen" id="loginView">
+    <div class="login-card">
+      <h1 class="login-brand">Vastra Admin</h1>
+      <p class="login-sub">Cloth Fashion Store Management — Upload clothes, manage Cash on Delivery orders &amp; send WhatsApp updates.</p>
+
+      <form id="adminLoginForm">
+        <div id="loginErrorBox" class="hidden" style="margin-bottom:14px; padding:10px 12px; border-radius:10px; background:var(--danger-soft); color:var(--danger); font-size:13px; font-weight:600;"></div>
+        <div class="form-group">
+          <label for="loginUsername">Username</label>
+          <input type="text" id="loginUsername" placeholder="Enter username" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <div style="display:flex; gap:8px;">
+            <input type="password" id="loginPassword" placeholder="Enter password" required autocomplete="current-password" />
+            <button type="button" class="btn btn-outline btn-sm" id="togglePwdBtn" style="white-space:nowrap;">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">Sign In to Admin Panel</button>
+      </form>
+
+      <div style="margin-top:18px; text-align:center;">
+        <a href="/" style="font-size:13px; font-weight:700; color:var(--accent);">&larr; Go to Customer Storefront</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Authenticated Admin Shell -->
+  <div class="admin-shell hidden" id="adminShell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <aside class="sidebar" id="adminSidebar">
+      <div class="sidebar-brand" style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
+        <div>
+          <h1 id="sidebarStoreName">Vastra Studio</h1>
+          <span>Admin Control Panel</span>
+        </div>
+        <button type="button" class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close menu">&times;</button>
+      </div>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item active" data-tab="dashboard">
+          <span class="nav-left">📊 Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="products">
+          <span class="nav-left">👕 Clothes &amp; Upload</span>
+          <span class="nav-badge" id="navProductsCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="orders">
+          <span class="nav-left">📦 COD Orders</span>
+          <span class="nav-badge" id="navPendingCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="customers">
+          <span class="nav-left">📍 Saved Addresses</span>
+          <span class="nav-badge" id="navCustomersCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="settings">
+          <span class="nav-left">⚙️ Store, WA &amp; Telegram</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/" target="_blank" rel="noopener" class="sidebar-link-btn">View Live Storefront ↗</a>
+        <button type="button" class="sidebar-link-btn" id="logoutBtn">Logout</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu">☰</button>
+          <h2 class="topbar-title" id="pageTitle">Dashboard</h2>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-telegram topbar-btn" id="topbarSendAllTgBtn">
+            <span class="btn-full-label">✈️ All Orders to Telegram</span>
+            <span class="btn-short-label">✈️ Telegram</span>
+          </button>
+          <button type="button" class="btn btn-accent topbar-btn" id="quickAddClothBtn">
+            <span class="btn-full-label">+ Upload New Cloth</span>
+            <span class="btn-short-label">+ Cloth</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-pad">
+        <!-- TAB: DASHBOARD -->
+        <section id="tab-dashboard"></section>
+
+        <!-- TAB: PRODUCTS -->
+        <section id="tab-products" class="hidden"></section>
+
+        <!-- TAB: ORDERS -->
+        <section id="tab-orders" class="hidden"></section>
+
+        <!-- TAB: CUSTOMERS -->
+        <section id="tab-customers" class="hidden"></section>
+
+        <!-- TAB: SETTINGS -->
+        <section id="tab-settings" class="hidden"></section>
+      </main>
+    </div>
+
+    <!-- Sticky Mobile Bottom Tab Bar (phones) -->
+    <nav class="mobile-bottom-nav" aria-label="Admin Mobile Navigation">
+      <button type="button" class="mobile-tab-btn active" data-tab="dashboard">
+        <span class="mtab-icon">📊</span>
+        <span class="mtab-text">Home</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-tab="products">
+        <span class="mtab-icon">👕</span>
+        <span class="mtab-text">Clothes</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-tab="orders">
+        <span class="mtab-icon">📦</span>
+        <span class="mtab-text">Orders</span>
+        <span class="mtab-dot hidden" id="mobileOrdersDot">0</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-tab="customers">
+        <span class="mtab-icon">📍</span>
+        <span class="mtab-text">Address</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-tab="settings">
+        <span class="mtab-icon">⚙️</span>
+        <span class="mtab-text">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Add / Edit Product Modal -->
+  <div class="modal-backdrop" id="productEditorBackdrop">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="productEditorTitle">Upload New Cloth</h3>
+        <button type="button" class="close-x" id="closeProductEditor">&times;</button>
+      </div>
+
+      <form id="productEditorForm">
+        <input type="hidden" id="peId" />
+
+        <div class="form-group">
+          <label>Cloth Photos * (Upload from computer/phone or paste URL)</label>
+          <div class="upload-zone" id="uploadDropzone">
+            <input type="file" id="peFileInput" accept="image/*" multiple style="display:none;" />
+            <div style="font-size:14px; font-weight:700; margin-bottom:4px;">Click or Drag &amp; Drop Cloth Images Here</div>
+            <div style="font-size:12px; color:var(--muted);">Supports JPG, PNG, WEBP (multiple photos allowed)</div>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            <input type="url" id="peImageUrlInput" placeholder="Or paste image URL (https://...)" style="flex:1; min-width:160px;" />
+            <button type="button" class="btn btn-outline btn-sm" id="addImageUrlBtn" style="white-space:nowrap;">+ Add URL</button>
+          </div>
+
+          <div class="uploaded-thumbs" id="peThumbList"></div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="peTitle">Cloth Title / Name *</label>
+            <input type="text" id="peTitle" placeholder="e.g. Floral Cotton Summer Kurti" required />
+          </div>
+          <div class="form-group">
+            <label for="peCategory">Category *</label>
+            <input type="text" id="peCategory" list="categoryOptions" placeholder="e.g. Men, Women, Ethnic" required />
+            <datalist id="categoryOptions">
+              <option value="Men"></option>
+              <option value="Women"></option>
+              <option value="Ethnic"></option>
+              <option value="Streetwear"></option>
+              <option value="Festive"></option>
+              <option value="Kids"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="pePrice">Selling Price (₹) *</label>
+            <input type="number" id="pePrice" min="1" placeholder="e.g. 999" required />
+          </div>
+          <div class="form-group">
+            <label for="peMrp">Original MRP (₹)</label>
+            <input type="number" id="peMrp" min="1" placeholder="e.g. 1699" />
+          </div>
+          <div class="form-group">
+            <label for="peBadge">Highlight Badge</label>
+            <select id="peBadge">
+              <option value="">None</option>
+              <option value="New Arrival">New Arrival</option>
+              <option value="Bestseller">Bestseller</option>
+              <option value="Trending">Trending</option>
+              <option value="Festive Edit">Festive Edit</option>
+              <option value="Limited Edition">Limited Edition</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Available Sizes * (Click to select sizes for customers)</label>
+          <div class="size-picker-grid" id="peSizeChips"></div>
+          <input type="text" id="peCustomSizes" placeholder="Optional extra sizes comma-separated (e.g. 3XL, 40, Free Size)" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="peColor">Color</label>
+            <input type="text" id="peColor" placeholder="e.g. Sage Green, Ivory" />
+          </div>
+          <div class="form-group">
+            <label for="peFabric">Fabric / Material</label>
+            <input type="text" id="peFabric" placeholder="e.g. 100% Pure Cotton" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="peDescription">Description</label>
+          <textarea id="peDescription" rows="3" placeholder="Fit, wash care, fabric feel, occasion..."></textarea>
+        </div>
+
+        <div class="form-grid-2" style="margin-bottom:16px;">
+          <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="peInStock" checked style="width:17px; height:17px;" />
+            In Stock (Available for COD Orders)
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="peIsActive" checked style="width:17px; height:17px;" />
+            Show Live on Storefront
+          </label>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-danger hidden" id="deleteInsideEditorBtn">🗑 Delete Cloth</button>
+          <div style="display:flex; gap:10px; margin-left:auto;">
+            <button type="button" class="btn btn-outline" id="cancelProductEditor">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="saveProductBtn">Save &amp; Publish Cloth</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Multi-Photo Upload Modal (10 to 5,000+ Photos) -->
+  <div class="modal-backdrop" id="bulkUploadBackdrop">
+    <div class="modal-dialog" style="max-width:600px;">
+      <div class="modal-head" style="margin-bottom:10px;">
+        <h3 style="font-size:25px;">⚡ Bulk Upload Photos (Many at Once)</h3>
+        <button type="button" class="close-x" id="closeBulkUpload">&times;</button>
+      </div>
+      <p style="margin:0 0 14px; font-size:13px; color:var(--muted);">
+        Phone ya computer se ek sath 10, 50, 100 ya 500+ cloth photos select karein — sabhi photos fast upload hokar turant website par live show hongi!
+      </p>
+
+      <form id="bulkUploadForm">
+        <div class="form-group">
+          <label>Select Multiple Cloth Photos *</label>
+          <div class="upload-zone" id="bulkUploadDropzone">
+            <input type="file" id="bulkFileInput" accept="image/*" multiple style="display:none;" />
+            <div style="font-size:14px; font-weight:700; margin-bottom:4px;" id="bulkFilesSummary">Click to Select 10, 50, 100+ Cloth Photos</div>
+            <div style="font-size:12px; color:var(--muted);">JPG, PNG, WEBP — jitni marzi photos ek sath chunein</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="bulkMode">Upload Mode *</label>
+          <select id="bulkMode">
+            <option value="separate">Har photo ka alag-alag product banao (50 photos = 50 live products)</option>
+            <option value="single_combo">Sabhi photos ko 1 hi Full Combo product me lagao (1 product gallery)</option>
+          </select>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="bulkTitlePrefix">Title / Name Prefix *</label>
+            <input type="text" id="bulkTitlePrefix" value="Women's Full Outfit Combo" required />
+          </div>
+          <div class="form-group">
+            <label for="bulkCategory">Category *</label>
+            <input type="text" id="bulkCategory" list="categoryOptions" value="Full Combo" required />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="bulkPrice">Selling Price (₹) *</label>
+            <input type="number" id="bulkPrice" min="1" value="5000" required />
+          </div>
+          <div class="form-group">
+            <label for="bulkMrp">Original MRP (₹)</label>
+            <input type="number" id="bulkMrp" min="1" value="7999" />
+          </div>
+          <div class="form-group">
+            <label for="bulkSizes">Sizes (comma-separated)</label>
+            <input type="text" id="bulkSizes" value="S, M, L, XL, XXL" required />
+          </div>
+        </div>
+
+        <div id="bulkProgressBox" class="hidden" style="margin:12px 0; padding:12px; border-radius:10px; background:var(--surface-warm);">
+          <div id="bulkProgressText" style="font-size:13px; font-weight:700; margin-bottom:6px;">Uploading...</div>
+          <div style="height:8px; border-radius:999px; background:#ddd4c8; overflow:hidden;">
+            <div id="bulkProgressBar" style="height:100%; width:0%; background:var(--accent); transition:width 0.15s ease;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+          <button type="button" class="btn btn-outline" id="cancelBulkUpload">Cancel</button>
+          <button type="submit" class="btn btn-accent" id="startBulkUploadBtn">⚡ Start Bulk Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Telegram Bulk Export & Send Modal -->
+  <div class="modal-backdrop" id="telegramModalBackdrop">
+    <div class="modal-dialog" style="max-width:580px;">
+      <div class="modal-head" style="margin-bottom:10px;">
+        <h3 id="telegramModalTitle" style="font-size:25px;">Send Orders to Telegram</h3>
+        <button type="button" class="close-x" id="closeTelegramModal">&times;</button>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <span class="pill pill-tg" id="telegramModalCount">0 Orders Selected</span>
+        <span style="font-size:12px; color:var(--muted);">Only: Counting + Price, Name, Pincode, Address, Number</span>
+      </div>
+      <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:10px;" id="tgQuickSwitchRow">
+        <button type="button" class="btn btn-outline btn-sm" id="tgSwitchAllBtn">Sabhi Orders</button>
+        <button type="button" class="btn btn-outline btn-sm" id="tgSwitchActiveBtn">Active (No Cancelled)</button>
+        <button type="button" class="btn btn-outline btn-sm" id="tgSwitchUnsentBtn">Sirf Naye (Unsent)</button>
+      </div>
+      <pre class="tg-preview-pre" id="telegramPreviewText"></pre>
+      <div id="telegramBotStatusHint" style="font-size:12.5px; color:var(--muted); margin-bottom:14px;"></div>
+      <div style="display:flex; flex-direction:column; gap:9px;">
+        <button type="button" class="btn btn-telegram btn-block" id="tgDirectSendBtn">
+          ✈️ Direct Send to Telegram Bot
+        </button>
+        <div class="tg-modal-actions-grid">
+          <a href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm" id="tgShareLinkBtn" style="padding:10px 8px;">📲 Open Telegram</a>
+          <button type="button" class="btn btn-primary btn-sm" id="tgCopyBtn" style="padding:10px 8px;">📋 Copy All</button>
+          <button type="button" class="btn btn-outline btn-sm" id="tgDownloadBtn" style="padding:10px 8px;">📥 Save .txt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Delete Confirmation Modal -->
+  <div class="modal-backdrop" id="confirmDeleteBackdrop">
+    <div class="modal-dialog" style="max-width:430px;">
+      <div class="modal-head" style="margin-bottom:10px;">
+        <h3 id="confirmDeleteTitle" style="font-size:24px;">Confirm Delete</h3>
+        <button type="button" class="close-x" id="closeConfirmDelete">&times;</button>
+      </div>
+      <p id="confirmDeleteMsg" style="margin:0 0 20px; font-size:14px; color:var(--ink-soft);"></p>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn btn-outline" id="cancelConfirmDelete">Cancel</button>
+        <button type="button" class="btn btn-danger" id="proceedConfirmDelete" style="background:var(--danger); color:#fff;">Haan, Delete Karein</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/js/admin.js?v=4"></script>
+</body>
+</html>

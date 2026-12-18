@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: vastra-fashion-store
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: DATA_DIR
+        value: /var/data/db
+      - key: UPLOADS_DIR
+        value: /var/data/uploads
+    disk:
+      name: vastra-data
+      mountPath: /var/data
+      sizeGB: 2
